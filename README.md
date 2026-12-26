@@ -1,8 +1,8 @@
 # Newspaper agent
 
-Reads newsletter emails (Medium, Substack, dev.to, TechGig) and writes one Markdown newspaper a day.
+Reads newsletter emails (Medium, Substack, dev.to, TechGig) and publishes one newspaper a day.
 
-    Gmail (read-only) -> clean links -> 4 platform agents in parallel -> editor agent -> newspapers/newspaper-YYYY-MM-DD.md
+    Gmail (read-only) -> clean links -> 4 platform agents in parallel -> editor agent -> Redis -> website (newspaper-web repo)
 
 ## Use
 
@@ -27,6 +27,8 @@ Reads newsletter emails (Medium, Substack, dev.to, TechGig) and writes one Markd
 - Medium blocks scripts, so its stories come from the email teaser only and say so.
 - Each platform gets up to 10 summaries; the rest go under "More links".
 - `state.json` remembers the last email and the links already covered. Delete it to start again from the last 24 hours.
-- Redis holds finished summaries only during a run, so a crashed run can resume. They expire after 48 hours.
+- Each edition is saved as JSON in Redis under `newspaper:edition:YYYY-MM-DD` for 7 days, then it is gone.
+  The website reads it, so a change to `Edition` in `agent/models.py` needs the same change there.
+- Finished summaries are also kept in Redis during a run, so a crashed run can resume.
 - Article text is untrusted: the models have no tools, code in articles is never executed, and
   any summary or bullet with a number that is not in the source is dropped.

@@ -11,13 +11,13 @@ import redis
 from dotenv import load_dotenv
 
 from agent import agents
-from agent.agents import apply_layout, ask, run_platform
-from agent.config import KEY, MAX_ARTICLES, PLATFORM_NAMES, ROOT, STATE_FILE
-from agent.models import Article, Layout
+from agent.agents import apply_layout, ask, check_figures, run_platform
+from agent.config import EDITION_KEY, EDITION_TTL, KEY, MAX_ARTICLES, PLATFORM_NAMES, ROOT, STATE_FILE
+from agent.models import Article, Edition, Layout
 from agent.prompts import EDITOR_TASK
 from agent.tools.gmail import read_mail
 from agent.tools.links import extract_articles
-from agent.tools.writer import new_paper_path, render, write_atomic
+from agent.tools.writer import build_edition, merge, write_atomic
 
 log = logging.getLogger("newspaper")
 
@@ -39,7 +39,7 @@ def run(store) -> None:
         for a in chosen:
             if saved := store.get(KEY + a.id):
                 old = Article.model_validate_json(saved)
-                a.summary, a.level = old.summary, old.level
+                a.summary, a.level, a.image = old.summary, old.level, old.image
 
     if chosen:
         with ThreadPoolExecutor(len(PLATFORM_NAMES)) as pool:
@@ -66,9 +66,13 @@ def run(store) -> None:
         except Exception as e:
             log.error("editor failed, using email order (%s)", type(e).__name__)
         stories, also = apply_layout(done + [a for a in chosen if not a.summary], layout)
-        path = new_paper_path()
-        write_atomic(path, render(stories, also, more))
-        log.info("wrote %s using %d Nemotron calls", path, agents.calls_used())
+        edition = build_edition(stories, also, check_figures(layout, stories), more)
+        key = EDITION_KEY + edition.date
+        if saved := store.get(key):  # a second run on the same day adds to that day's edition
+            edition = merge(Edition.model_validate_json(saved), edition)
+        store.set(key, edition.model_dump_json(), ex=EDITION_TTL)
+        log.info("saved %s with %d stories using %d Nemotron calls",
+                 key, len(edition.stories), agents.calls_used())
     else:
         log.info("nothing new today")
 

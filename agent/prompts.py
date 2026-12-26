@@ -14,11 +14,14 @@ Rules that always apply:
 
 SUMMARY_TASK = """You are the {name} reporter for a daily tech newspaper. {focus}
 For every article return its id unchanged, a plain-English summary of 2-3 sentences, 2-4 short
-key_points, and a category: news, tutorial, opinion, or opportunity (jobs, contests, hackathons)."""
+key_points, a category: news, tutorial, opinion, or opportunity (jobs, contests, hackathons), and the closest
+topic: ai, security-policy, infrastructure, or engineering."""
 
 EDITOR_TASK = """You are the editor of a daily tech newspaper read by a software developer.
 Return ranked_ids: every article id, most important first, judged on impact and usefulness, not hype.
-Return duplicates: only pairs that report the same event or announcement, not just the same topic."""
+Return duplicates: only pairs that report the same event or announcement, not just the same topic.
+Return figures: up to 4 striking numbers from different summaries, as value (the number with its unit,
+copied exactly, such as "1,800 MW"), label (2-4 words) and story_id."""
 
 # Added to SUMMARY_TASK for each platform agent.
 FOCUS = {

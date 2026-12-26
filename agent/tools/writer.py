@@ -1,69 +1,61 @@
-"""Writer tool: build the Markdown newspaper and save files."""
+"""Writer tool: build the edition the website shows, and save local files."""
 
-import html
 import re
 from datetime import date
 from pathlib import Path
 
-from agent.config import OUT_DIR, PLATFORM_NAMES
-from agent.models import Article
+from agent.models import Article, Edition, Figure, Link, Story
 from agent.tools.links import squash
 
 
-def safe(text: str) -> str:
-    """Untrusted text as inert Markdown: no links, images, HTML or code fences."""
-    text = re.sub(r"https?://\S+", "", squash(text))
-    return html.escape(re.sub(r"([\\`*_\[\]#|~])", r"\\\1", text), quote=False)
+def plain(text: str) -> str:
+    """One line of text without URLs. The website escapes it, so no HTML can get through."""
+    return squash(re.sub(r"https?://\S+", "", text))
 
 
-def link(a: Article) -> str:
-    return f"[{safe(a.title)}](<{a.url}>)"
+def link(a: Article) -> Link:
+    return Link(platform=a.platform, title=plain(a.title), url=a.url)
 
 
-def story(a: Article, also: dict) -> str:
-    lines = [f"### {link(a)}", ""]
-    if a.summary:
-        lines += [safe(a.summary.summary), ""] + [f"- {safe(p)}" for p in a.summary.key_points]
-    elif a.snippet:
-        lines += [safe(a.snippet)]
-    note = {"email_only": "From the email teaser only", "preview": "From a paid post's preview"}
-    extra = [note[a.level]] if a.level in note else []
-    extra += [f"Also on {PLATFORM_NAMES[d.platform]}: {link(d)}" for d in also.get(a.id, [])]
-    if extra:
-        lines += ["", "*" + " · ".join(extra) + "*"]
-    return "\n".join(lines).rstrip() + "\n"
+def story(a: Article, also: list[Article]) -> Story:
+    s = a.summary
+    return Story(
+        **link(a).model_dump(),
+        id=a.id,
+        image=a.image,
+        summary=plain(s.summary if s else a.snippet),
+        key_points=[plain(p) for p in s.key_points] if s else [],
+        category=s.category if s else "news",
+        topic=s.topic if s else None,
+        level=a.level if s else "email_only",
+        also=[link(d) for d in also],
+    )
 
 
-def render(stories: list[Article], also: dict, more: list[Article]) -> str:
-    jobs = [a for a in stories if a.summary and a.summary.category == "opportunity"]
-    news = [a for a in stories if a not in jobs]
-    out = ["# The Daily Newspaper", f"**{date.today():%A, %d %B %Y}** · {len(stories)} stories\n"]
-    if news:
-        out += ["## Lead story\n", story(news[0], also)]
-    if news[1:]:
-        out += ["## Top headlines\n"]
-        out += [f"{n}. {link(a)} ({PLATFORM_NAMES[a.platform]})" for n, a in enumerate(news[1:6], 1)]
-        out += [""]
-    for platform, name in PLATFORM_NAMES.items():
-        if section := [a for a in news[1:] if a.platform == platform]:
-            out += [f"## {name}\n"] + [story(a, also) for a in section]
-    if jobs:
-        out += ["## Opportunities\n"] + [story(a, also) for a in jobs]
-    if more:
-        out += ["## More links\n"] + [f"- {link(a)} ({PLATFORM_NAMES[a.platform]})" for a in more]
-    return "\n".join(out).rstrip() + "\n"
+def build_edition(
+    stories: list[Article], also: dict, figures: list[Figure], more: list[Article]
+) -> Edition:
+    return Edition(
+        date=str(date.today()),
+        stories=[story(a, also.get(a.id, [])) for a in stories],
+        figures=figures,
+        more=[link(a) for a in more],
+    )
+
+
+def merge(old: Edition, new: Edition) -> Edition:
+    """Add a later run to the same day's edition, keeping its lead story."""
+    ids = {s.id for s in old.stories}
+    urls = {m.url for m in old.more}
+    return Edition(
+        date=old.date,
+        stories=old.stories + [s for s in new.stories if s.id not in ids],
+        figures=(old.figures + [f for f in new.figures if f not in old.figures])[:4],
+        more=old.more + [m for m in new.more if m.url not in urls],
+    )
 
 
 def write_atomic(path: Path, text: str) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(path)
-
-
-def new_paper_path() -> Path:
-    OUT_DIR.mkdir(exist_ok=True)
-    path, n = OUT_DIR / f"newspaper-{date.today()}.md", 1
-    while path.exists():
-        n += 1
-        path = OUT_DIR / f"newspaper-{date.today()}-{n}.md"
-    return path

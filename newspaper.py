@@ -1,6 +1,6 @@
 """Daily newspaper from newsletter emails.
 
-Gmail (read-only) -> 4 platform agents in parallel -> editor agent -> Markdown file.
+Gmail (read-only) -> 4 platform agents in parallel -> editor agent -> edition in Redis.
 Models get no tools: code does all fetching, and article text is only ever handled as data.
 
     uv run newspaper.py             full run

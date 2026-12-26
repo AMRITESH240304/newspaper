@@ -5,7 +5,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE_FILE = ROOT / "state.json"
-OUT_DIR = ROOT / "newspapers"
 
 MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 MAX_ARTICLES = 10  # per platform; the rest are listed under "More links"
@@ -13,6 +12,8 @@ MAX_LLM_CALLS = 8  # hard cap per run: 5 normal calls + 3 retries
 
 REDIS_TTL = 48 * 3600
 KEY = "newspaper:article:"
+EDITION_KEY = "newspaper:edition:"  # + YYYY-MM-DD; read by the website
+EDITION_TTL = 7 * 24 * 3600
 
 PLATFORM_NAMES = {
     "medium": "Medium",

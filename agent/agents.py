@@ -11,7 +11,7 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA
 from pydantic import BaseModel
 
 from agent.config import KEY, MAX_LLM_CALLS, MODEL, PLATFORM_NAMES, REDIS_TTL
-from agent.models import Article, Batch, Item, Layout
+from agent.models import Article, Batch, Figure, Item, Layout
 from agent.prompts import FOCUS, GUARDRAILS, SUMMARY_TASK
 from agent.tools.fetch import fetch_devto, fetch_tinyfish
 
@@ -108,3 +108,16 @@ def apply_layout(articles: list[Article], layout: Layout | None) -> tuple[list[A
     for dup, kept in dupes.items():
         also.setdefault(kept, []).append(by_id[dup])
     return [by_id[i] for i in order if i not in dupes], also
+
+
+def check_figures(layout: Layout | None, stories: list[Article]) -> list[Figure]:
+    """Keep up to 4 figures whose value really appears in the story they point to."""
+    text = {a.id: f"{a.summary.summary} {' '.join(a.summary.key_points)}" for a in stories if a.summary}
+    good = []
+    for f in layout.figures if layout else []:
+        source = text.get(f.story_id, "")
+        if re.search(r"\d", f.value) and len(f.value) <= 16 and len(f.label) <= 40 and grounded(
+            f"{f.value} {f.label}", source
+        ):
+            good.append(f)
+    return good[:4]

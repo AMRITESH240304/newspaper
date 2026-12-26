@@ -67,24 +67,40 @@ def snippet_near(anchor, title: str) -> str:
     return ""
 
 
-def candidates(platform: str, msg) -> list[tuple[str, str, str]]:
-    """(title, raw url, snippet) for each likely article link in a digest email."""
+def image_in(node) -> str:
+    """First real picture in an email, skipping icons and 1x1 tracking pixels."""
+    for img in node.find_all("img", src=re.compile(r"^https://(miro\.medium\.com|substackcdn\.com)/")):
+        width, height = (str(img.get(k, "")).removesuffix("px") for k in ("width", "height"))
+        if width.isdigit() and height.isdigit() and int(width) >= 100 and int(height) >= 100:
+            return img["src"]
+    return ""
+
+
+def candidates(platform: str, msg) -> list[tuple[str, str, str, str]]:
+    """(title, raw url, snippet, image) for each likely article link in a digest email."""
     body = msg.get_body(("html",))
     if body is None:
         return []
+    soup = BeautifulSoup(body.get_content(), "html.parser")
+    images = {}
+    if platform == "medium":  # the thumbnail sits in its own link to the same story
+        for a in soup.find_all("a", href=True):
+            if image := image_in(a):
+                images.setdefault(article_url(platform, a["href"]), image)
     found = []
-    for a in BeautifulSoup(body.get_content(), "html.parser").find_all("a", href=True):
+    for a in soup.find_all("a", href=True):
         text = squash(a.get_text(" "))
         if platform == "medium":
             if not (heading := a.find("h2")) or not article_url(platform, a["href"]):
                 continue
             title = squash(heading.get_text(" "))
             teaser = a.find("h3")
-            found.append((title, a["href"], squash(teaser.get_text(" ")) if teaser else ""))
+            found.append((title, a["href"], squash(teaser.get_text(" ")) if teaser else "",
+                          images.get(article_url(platform, a["href"]), "")))
         elif len(text.split()) >= 5 and not UNSAFE_LINK.search(a["href"]) and not re.match(
             r"(unsubscribe|adjust your|report this)", text, re.I
         ):
-            found.append((text, a["href"], snippet_near(a, text)))
+            found.append((text, a["href"], snippet_near(a, text), ""))
     return found
 
 
@@ -104,10 +120,10 @@ def extract_articles(mails: list, seen: dict) -> list[Article]:
             if not url or body is None:
                 log.warning("substack: skipped a mail that is not a post")
                 continue
-            text = BeautifulSoup(body.get_content(), "html.parser").get_text("\n", strip=True)
-            text = text.replace(me, "")
+            soup = BeautifulSoup(body.get_content(), "html.parser")
+            text = soup.get_text("\n", strip=True).replace(me, "")
             paid = re.search(r"post is for paid subscribers|unlock the rest|free trial to keep", text, re.I)
-            add(platform, squash(str(msg["Subject"])), url, content=text,
+            add(platform, squash(str(msg["Subject"])), url, content=text, image=image_in(soup),
                 snippet=squash(text)[:400], level="preview" if paid else "full")
         else:
             links += [(platform, *c) for c in candidates(platform, msg)]
@@ -119,11 +135,11 @@ def extract_articles(mails: list, seen: dict) -> list[Article]:
             return e
 
     with ThreadPoolExecutor(6) as pool:
-        for (platform, title, _, snippet), url in zip(links, pool.map(safe_resolve, links)):
+        for (platform, title, _, snippet, image), url in zip(links, pool.map(safe_resolve, links)):
             if isinstance(url, Exception):
                 failed += 1
             elif url:
-                add(platform, title, url, snippet=snippet.replace(me, ""))
+                add(platform, title, url, snippet=snippet.replace(me, ""), image=image)
     if failed:
         log.warning("%d links could not be opened", failed)
         if not articles:
