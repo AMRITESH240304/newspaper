@@ -10,7 +10,15 @@ Reads newsletter emails (Medium, Substack, dev.to, TechGig) and publishes one ne
     uv run newspaper.py --dry-run      # check mail and fetching, uses no Nemotron credit
     uv run newspaper.py                # full run: normally 5 Nemotron calls, never more than 8
     uv run pytest                      # offline tests
-    ./install_schedule.sh              # run every day at 9:00 (macOS)
+
+## Schedule
+
+`.github/workflows/daily.yml` runs it every day at 9:00 AM IST. GitHub can start scheduled jobs late.
+Start one by hand from the Actions tab or with `gh workflow run daily.yml`. It needs these repository
+secrets: NVIDIA_API_KEY, TINY_FISH_API_KEY, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, REDIS_URI.
+
+The logs are public when the repo is, so never log story titles, links or email content.
+GitHub turns off schedules in public repos after 60 days without repo activity.
 
 ## Code
 
@@ -26,7 +34,8 @@ Reads newsletter emails (Medium, Substack, dev.to, TechGig) and publishes one ne
 
 - Medium blocks scripts, so its stories come from the email teaser only and say so.
 - Each platform gets up to 10 summaries; the rest go under "More links".
-- `state.json` remembers the last email and the links already covered. Delete it to start again from the last 24 hours.
+- `newspaper:state` in Redis remembers the last email and the links already covered. Delete it to start
+  again from the last 24 hours.
 - Each edition is saved as JSON in Redis under `newspaper:edition:YYYY-MM-DD` for 7 days, then it is gone.
   The website reads it, so a change to `Edition` in `agent/models.py` needs the same change there.
 - Finished summaries are also kept in Redis during a run, so a crashed run can resume.

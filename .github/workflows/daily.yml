@@ -1,0 +1,37 @@
+name: Daily newspaper
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # 03:30 UTC = 9:00 AM IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-newspaper
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Kolkata # editions are named by the date in India
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run --no-sync pytest -q
+      - name: Publish today's edition
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          TINY_FISH_API_KEY: ${{ secrets.TINY_FISH_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REDIS_URI: ${{ secrets.REDIS_URI }}
+        run: |
+          # GitHub only masks whole secrets; connection errors would show the host on its own.
+          echo "::add-mask::$(sed -E 's#.*@([^:/]+).*#\1#' <<< "$REDIS_URI")"
+          uv run --no-sync newspaper.py

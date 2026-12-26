@@ -1,8 +1,7 @@
-"""Writer tool: build the edition the website shows, and save local files."""
+"""Writer tool: build the edition the website shows."""
 
 import re
 from datetime import date
-from pathlib import Path
 
 from agent.models import Article, Edition, Figure, Link, Story
 from agent.tools.links import squash
@@ -53,9 +52,3 @@ def merge(old: Edition, new: Edition) -> Edition:
         figures=(old.figures + [f for f in new.figures if f not in old.figures])[:4],
         more=old.more + [m for m in new.more if m.url not in urls],
     )
-
-
-def write_atomic(path: Path, text: str) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
