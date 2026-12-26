@@ -1,0 +1,17 @@
+[project]
+name = "newspaper-agent"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "httpx>=0.29.0",
+    "langchain-nvidia-ai-endpoints>=1.5.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.5",
+    "redis>=8.2.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
