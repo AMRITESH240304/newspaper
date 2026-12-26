@@ -12,6 +12,16 @@ Reads newsletter emails (Medium, Substack, dev.to, TechGig) and writes one Markd
     uv run pytest                      # offline tests
     ./install_schedule.sh              # run every day at 9:00 (macOS)
 
+## Code
+
+    newspaper.py             entry point
+    agent/config.py          settings, limits, senders, link rules
+    agent/prompts.py         guardrails and prompts
+    agent/models.py          data passed between steps
+    agent/agents.py          4 platform agents, editor agent, summary checks
+    agent/orchestrator.py    runs the steps in order
+    agent/tools/             gmail, links, fetch, writer
+
 ## Good to know
 
 - Medium blocks scripts, so its stories come from the email teaser only and say so.
