@@ -13,7 +13,8 @@ Reads newsletter emails (Medium, Substack, dev.to, TechGig) and publishes one ne
 
 ## Schedule
 
-`.github/workflows/daily.yml` runs it every day at 9:00 AM IST. GitHub can start scheduled jobs late.
+`.github/workflows/daily.yml` runs it every day at 9:00 AM IST. GitHub can delay or skip
+scheduled jobs, so three later backup times run only if there is no edition for the day yet.
 Start one by hand from the Actions tab or with `gh workflow run daily.yml`. It needs these repository
 secrets: NVIDIA_API_KEY, TINY_FISH_API_KEY, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, REDIS_URI.
 

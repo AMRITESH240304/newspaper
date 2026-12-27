@@ -2,7 +2,10 @@ name: Daily newspaper
 
 on:
   schedule:
-    - cron: "30 3 * * *" # 03:30 UTC = 9:00 AM IST
+    # GitHub can delay or skip a scheduled run, so there are backups. They stop at once if today's
+    # edition exists. Times are UTC: 9:00, 9:47, 10:47 AM and 12:47 PM IST.
+    - cron: "30 3 * * *"
+    - cron: "17 4,5,7 * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,4 +37,4 @@ jobs:
         run: |
           # GitHub only masks whole secrets; connection errors would show the host on its own.
           echo "::add-mask::$(sed -E 's#.*@([^:/]+).*#\1#' <<< "$REDIS_URI")"
-          uv run --no-sync newspaper.py
+          uv run --no-sync newspaper.py ${{ github.event_name == 'schedule' && '--scheduled' || '' }}

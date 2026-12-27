@@ -90,6 +90,8 @@ def main() -> None:
     store = redis.from_url(os.environ["REDIS_URI"], socket_timeout=15, socket_connect_timeout=15)
     if "--dry-run" in sys.argv:
         return run(store, dry=True)
+    if "--scheduled" in sys.argv and store.exists(EDITION_KEY + str(date.today())):
+        return log.info("today's edition is already published")
     lock = store.lock("newspaper:lock", timeout=1800, blocking=False)
     if not lock.acquire():
         sys.exit("another run is in progress")
